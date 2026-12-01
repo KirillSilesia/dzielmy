@@ -1,3 +1,5 @@
+// Dwie implementacje tego samego interfejsu: pamięciowa (testy) i PostgreSQL (produkcja).
+
 function createMemoryStore() {
   let groups = [];
   let expenses = [];

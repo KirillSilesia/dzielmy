@@ -10,6 +10,7 @@ function createApp({ store, authClient }) {
 
   app.get('/health', (req, res) => res.json({ status: 'ok', service: 'expense-service' }));
 
+  // Wszystko poniżej wymaga tokenu, który weryfikuje auth-service.
   app.use(wrap(async (req, res, next) => {
     const [scheme, token] = (req.headers.authorization || '').split(' ');
     if (scheme !== 'Bearer' || !token) return res.status(401).json({ error: 'Brak tokenu' });
@@ -25,9 +26,11 @@ function createApp({ store, authClient }) {
     next();
   }));
 
+  // Wczytuje grupę i sprawdza, czy zalogowany użytkownik do niej należy.
   const loadGroup = (param = 'groupId') => wrap(async (req, res, next) => {
     const id = toId(req.params[param]);
     const group = id && (await store.getGroup(id));
+    // Brak grupy i brak dostępu dają tę samą odpowiedź, żeby nie zdradzać, jakie grupy istnieją.
     if (!group || !group.members.some((m) => m.userId === req.user.id)) {
       return res.status(404).json({ error: 'Nie znaleziono grupy' });
     }
@@ -46,7 +49,7 @@ function createApp({ store, authClient }) {
 
   function parseExpense(body, group) {
     const { description, amountCents, paidBy } = body || {};
-    if (!validName(description)) return { error: 'opis jest wymagany' };
+    if (!validName(description)) return { error: 'Opis jest wymagany' };
     if (!Number.isInteger(amountCents) || amountCents <= 0 || amountCents > 2_000_000_000) {
       return { error: 'Kwota (w groszach) musi być dodatnią liczbą całkowitą' };
     }
@@ -56,6 +59,7 @@ function createApp({ store, authClient }) {
     return { value: { description: description.trim(), amountCents, paidBy } };
   }
 
+  // ----- grupy -----
   app.post('/groups', wrap(async (req, res) => {
     if (!validName(req.body?.name)) return res.status(400).json({ error: 'Nazwa grupy jest wymagana' });
     const group = await store.createGroup({ name: req.body.name.trim(), owner: req.user });
@@ -78,6 +82,7 @@ function createApp({ store, authClient }) {
     res.status(204).end();
   }));
 
+  // Dodanie członka po adresie e-mail – dane użytkownika pobiera auth-service.
   app.post('/groups/:groupId/members', loadGroup(), ownerOnly, wrap(async (req, res) => {
     const email = req.body?.email;
     if (typeof email !== 'string' || !email.includes('@')) {
@@ -93,6 +98,7 @@ function createApp({ store, authClient }) {
     res.status(201).json(await store.addMember(req.group.id, { userId: found.id, name: found.name }));
   }));
 
+  // ----- wydatki -----
   app.post('/groups/:groupId/expenses', loadGroup(), wrap(async (req, res) => {
     const parsed = parseExpense(req.body, req.group);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
@@ -126,12 +132,14 @@ function createApp({ store, authClient }) {
     res.status(204).end();
   }));
 
+  // ----- rozliczenie -----
   app.get('/groups/:groupId/balances', loadGroup(), wrap(async (req, res) => {
     const expenses = await store.listExpenses(req.group.id);
     const balances = computeBalances(req.group.members.map((m) => m.userId), expenses);
     res.json({ balances, transfers: settle(balances) });
   }));
 
+  // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Nieprawidłowy JSON' });
     console.error(err);
