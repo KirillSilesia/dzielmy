@@ -1,6 +1,3 @@
-// Czysta logika rozliczeń – kwoty w groszach (liczby całkowite), żeby uniknąć błędów zaokrągleń.
-
-// Zwraca saldo każdego członka: dodatnie = inni są mu winni, ujemne = on jest winien.
 function computeBalances(memberIds, expenses) {
   const balances = Object.fromEntries(memberIds.map((id) => [id, 0]));
   if (memberIds.length === 0) return balances;
@@ -8,7 +5,6 @@ function computeBalances(memberIds, expenses) {
   for (const e of expenses) {
     const base = Math.floor(e.amountCents / sorted.length);
     const remainder = e.amountCents - base * sorted.length;
-    // Reszta z dzielenia (pojedyncze grosze) trafia do pierwszych osób, żeby suma się zgadzała.
     sorted.forEach((id, i) => {
       balances[id] -= base + (i < remainder ? 1 : 0);
     });
@@ -17,7 +13,6 @@ function computeBalances(memberIds, expenses) {
   return balances;
 }
 
-// Zamienia salda na listę przelewów "kto komu ile".
 function settle(balances) {
   const debtors = [];
   const creditors = [];

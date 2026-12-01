@@ -1,4 +1,3 @@
-// Komunikacja z auth-service po REST.
 function createAuthClient(authUrl) {
   async function call(path, token) {
     const res = await fetch(`${authUrl}${path}`, {
@@ -10,9 +9,7 @@ function createAuthClient(authUrl) {
     return res.json();
   }
   return {
-    // Czy token jest ważny i czyj jest.
     verify: (token) => call('/verify', token),
-    // Dane użytkownika o podanym e-mailu (null, jeśli nie istnieje).
     lookupByEmail: (token, email) => call(`/users/lookup?email=${encodeURIComponent(email)}`, token),
   };
 }
